@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Opname Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #cbd5e1;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 1.15rem;
+      margin: 0 0 8px;
+    }
+    .sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 560px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+    input, button, select {
+      font: inherit;
+      border-radius: 7px;
+    }
+    input[type="text"], input[type="password"], input[type="number"] {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+    button {
+      padding: 9px 14px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #f8fafc; }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button.warn {
+      background: var(--warn);
+      border-color: var(--warn);
+      color: #fff;
+    }
+    .row-flex {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .progress-bar {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    #reader {
+      width: 100%;
+      max-width: 420px;
+      margin: 10px auto 0;
+      display: none;
+    }
+    .item-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      display: none;
+    }
+    .msg {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .msg.ok { display: block; background: #dcfce7; color: var(--ok); border: 1px solid #86efac; }
+    .msg.warn { display: block; background: #fef3c7; color: var(--warn); border: 1px solid #fcd34d; }
+    .msg.err { display: block; background: #fee2e2; color: var(--err); border: 1px solid #fca5a5; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    th { background: #e2e8f0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Pengaturan Koneksi & Petugas -->
+    <div class="card">
+      <h1>Stock Opname</h1>
+      <div class="sub">Koneksi ke Google Apps Script Web App &amp; pemindaian kamera</div>
+      <div class="grid-2">
+        <div>
+          <label for="apiUrl">URL Web App Google Apps Script</label>
+          <input id="apiUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div>
+          <label for="pinInput">PIN</label>
+          <input id="pinInput" type="password" placeholder="Masukkan PIN" />
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top: 10px;">
+        <div>
+          <label for="petugasInput">Nama / NIK Petugas</label>
+          <input id="petugasInput" type="text" placeholder="Contoh: 8000428 - Bayu" />
+        </div>
+        <div style="display:flex; align-items:flex-end; gap:8px;">
+          <button id="btnConnect" class="primary" type="button">Hubungkan &amp; Cek Progress</button>
+          <button id="btnRefresh" type="button">Refresh</button>
+        </div>
+      </div>
+      <div id="progressText" class="sub" style="margin-top:10px; margin-bottom:0;">Belum terhubung.</div>
+      <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+    </div>
+
+    <!-- Scan Kamera & Input Item -->
+    <div class="card">
+      <div class="row-flex" style="justify-content: space-between;">
+        <strong>Scan / Cari Itemcode</strong>
+        <div class="row-flex">
+          <button id="btnStartCam" type="button">Buka Kamera</button>
+          <button id="btnStopCam" type="button" disabled>Tutup Kamera</button>
+        </div>
+      </div>
+      <div id="reader"></div>
+
+      <div style="margin-top: 10px;">
+        <label for="codeInput">Itemcode</label>
+        <div class="row-flex">
+          <input id="codeInput" type="text" placeholder="Scan QR/barcode atau ketik itemcode" style="flex:1; min-width:180px;" />
+          <button id="btnCari" class="primary" type="button">Cari Item</button>
+        </div>
+      </div>
+
+      <div id="itemBox" class="item-box">
+        <div><strong>Kode:</strong> <span id="dCode">-</span> | <strong>UoM:</strong> <span id="dUom">-</span></div>
+        <div><strong>Deskripsi:</strong> <span id="dDesc">-</span></div>
+        <div id="dJenisRow"><strong>Jenis:</strong> <span id="dJenis">-</span></div>
+        <div style="margin-top:6px; font-size:0.85rem; color:var(--muted);">
+          Qty tersimpan saat ini: <strong id="dCurrQty">-</strong>
+          <span id="dScannedMeta"></span>
+        </div>
+
+        <div class="grid-2" style="margin-top:10px;">
+          <div>
+            <label for="qtyInput">Quantity Hasil Opname</label>
+            <input id="qtyInput" type="number" step="any" min="0" placeholder="0" />
+          </div>
+          <div style="display:flex; align-items:flex-end; gap:8px;">
+            <button id="btnSimpan" class="primary" type="button">Simpan Qty</button>
+            <button id="btnForce" class="warn hidden" type="button">Timpa Data (Force)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="statusMsg" class="msg"></div>
+    </div>
+
+    <!-- Pending & Label -->
+    <div class="card">
+      <div class="row-flex">
+        <button id="btnPending" type="button">Lihat Item Pending</button>
+        <button id="btnLabels" type="button">Ambil Data Label</button>
+        <input id="fromRow" type="number" min="1" value="1" style="width:74px;" title="Dari baris" />
+        <span>s/d</span>
+        <input id="toRow" type="number" min="1" value="20" style="width:74px;" title="Sampai baris" />
+      </div>
+      <div id="extraOutput"></div>
+    </div>
+  </div>
+
+  <script>
+    const LS_KEY = 'stock_opname_cfg_v1';
+    let html5Qr = null;
+    let currentCode = '';
+
+    const el = (id) => document.getElementById(id);
+
+    function loadCfg() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (cfg.url) el('apiUrl').value = cfg.url;
+        if (cfg.pin) el('pinInput').value = cfg.pin;
+        if (cfg.name) el('petugasInput').value = cfg.name;
+      } catch (e) {}
+    }
+
+    function saveCfg() {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        url: el('apiUrl').value.trim(),
+        pin: el('pinInput').value,
+        name: el('petugasInput').value.trim()
+      }));
+    }
+
+    function showMsg(type, text) {
+      const box = el('statusMsg');
+      box.className = 'msg ' + type;
+      box.textContent = text;
+    }
+
+    function clearMsg() {
+      const box = el('statusMsg');
+      box.className = 'msg';
+      box.textContent = '';
+    }
+
+    async function apiCall(action, params = {}) {
+      const baseUrl = el('apiUrl').value.trim();
+      const pin = el('pinInput').value;
+      if (!baseUrl) throw new Error('URL Web App Google Apps Script belum diisi.');
+      if (!pin) throw new Error('PIN belum diisi.');
+
+      const qs = new URLSearchParams({ action, pin, ...params });
+      const res = await fetch(`${baseUrl}?${qs.toString()}`, { method: 'GET' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Respons API gagal.');
+      return json.data;
+    }
+
+    async function refreshProgress() {
+      const data = await apiCall('progress');
+      const total = data.total || 0;
+      const done = data.done || 0;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      el('progressText').textContent = `Progress opname: ${done} / ${total} item (${pct}%)`;
+      el('progressFill').style.width = `${pct}%`;
+    }
+
+    async function lookupItem(rawCode) {
+      clearMsg();
+      el('btnForce').classList.add('hidden');
+      const code = String(rawCode || '').trim();
+      if (!code) {
+        showMsg('warn', 'Masukkan atau scan itemcode terlebih dahulu.');
+        return;
+      }
+      el('codeInput').value = code;
+      const data = await apiCall('item', { code });
+      if (!data.found) {
+        currentCode = '';
+        el('itemBox').style.display = 'none';
+        showMsg('err', `Itemcode "${code}" tidak ditemukan di sheet Master.`);
+        return;
+      }
+
+      currentCode = data.itemcode;
+      el('itemBox').style.display = 'block';
+      el('dCode').textContent = data.itemcode;
+      el('dDesc').textContent = data.description;
+      el('dUom').textContent = data.uom;
+      if (data.jenis) {
+        el('dJenisRow').style.display = 'block';
+        el('dJenis').textContent = data.jenis;
+      } else {
+        el('dJenisRow').style.display = 'none';
+      }
+      el('dCurrQty').textContent = data.quantity === '' ? '(belum diinput)' : data.quantity;
+      el('dScannedMeta').textContent = data.scannedAt
+        ? ` — ${data.scannedAt}${data.scannedBy ? ' oleh ' + data.scannedBy : ''}`
+        : '';
+      el('qtyInput').value = '';
+      el('qtyInput').focus();
+    }
+
+    async function submitQty(force = false) {
+      clearMsg();
+      const name = el('petugasInput').value.trim();
+      if (!name) {
+        showMsg('warn', 'Isi Nama / NIK Petugas sebelum menyimpan.');
+        return;
+      }
+      if (!currentCode) {
+        showMsg('warn', 'Cari atau scan item terlebih dahulu.');
+        return;
+      }
+      const qty = el('qtyInput').value.trim();
+      if (qty === '') {
+        showMsg('warn', 'Masukkan quantity hasil opname.');
+        return;
+      }
+
+      const res = await apiCall('save', {
+        code: currentCode,
+        qty,
+        name,
+        force: force ? '1' : '0'
+      });
+
+      if (res.status === 'already') {
+        el('btnForce').classList.remove('hidden');
+        showMsg(
+          'warn',
+          `Item ${currentCode} sudah memiliki qty (${res.item.quantity}). Klik "Timpa Data (Force)" jika ingin mengganti.`
+        );
+        return;
+      }
+      if (res.status === 'notfound') {
+        showMsg('err', `Item ${currentCode} tidak ditemukan saat menyimpan.`);
+        return;
+      }
+
+      el('btnForce').classList.add('hidden');
+      showMsg('ok', `Tersimpan: ${currentCode} -> Qty ${qty}`);
+      await refreshProgress();
+      el('codeInput').value = '';
+      el('qtyInput').value = '';
+      el('itemBox').style.display = 'none';
+      currentCode = '';
+      el('codeInput').focus();
+    }
+
+    async function startCamera() {
+      if (!window.isSecureContext) {
+        showMsg('err', 'Kamera membutuhkan koneksi HTTPS (seperti GitHub Pages).');
+        return;
+      }
+      if (!html5Qr) {
+        html5Qr = new Html5Qrcode('reader');
+      }
+      el('reader').style.display = 'block';
+      el('btnStartCam').disabled = true;
+      el('btnStopCam').disabled = false;
+
+      try {
+        await html5Qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 160 } },
+          async (decodedText) => {
+            await stopCamera();
+            try {
+              await lookupItem(decodedText);
+            } catch (err) {
+              showMsg('err', err.message);
+            }
+          },
+          () => {}
+        );
+      } catch (err) {
+        el('btnStartCam').disabled = false;
+        el('btnStopCam').disabled = true;
+        showMsg('err', 'Gagal mengakses kamera: ' + err.message);
+      }
+    }
+
+    async function stopCamera() {
+      if (html5Qr && html5Qr.isScanning) {
+        try { await html5Qr.stop(); } catch (e) {}
+      }
+      el('reader').style.display = 'none';
+      el('btnStartCam').disabled = false;
+      el('btnStopCam').disabled = true;
+    }
+
+    el('btnConnect').addEventListener('click', async () => {
+      saveCfg();
+      clearMsg();
+      try {
+        await refreshProgress();
+        showMsg('ok', 'Terhubung ke API.');
+      } catch (err) {
+        showMsg('err', err.message);
+      }
+    });
+
+    el('btnRefresh').addEventListener('click', async () => {
+      saveCfg();
+      clearMsg();
+      try {
+        await refreshProgress();
+        showMsg('ok', 'Progress diperbarui.');
+      } catch (err) {
+        showMsg('err', err.message);
+      }
+    });
+
+    el('btnCari').addEventListener('click', async () => {
+      saveCfg();
+      try { await lookupItem(el('codeInput').value); }
+      catch (err) { showMsg('err', err.message); }
+    });
+
+    el('codeInput').addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveCfg();
+        try { await lookupItem(el('codeInput').value); }
+        catch (err) { showMsg('err', err.message); }
+      }
+    });
+
+    el('btnSimpan').addEventListener('click', async () => {
+      saveCfg();
+      try { await submitQty(false); }
+      catch (err) { showMsg('err', err.message); }
+    });
+
+    el('btnForce').addEventListener('click', async () => {
+      saveCfg();
+      try { await submitQty(true); }
+      catch (err) { showMsg('err', err.message); }
+    });
+
+    el('btnStartCam').addEventListener('click', startCamera);
+    el('btnStopCam').addEventListener('click', stopCamera);
+
+    el('btnPending').addEventListener('click', async () => {
+      saveCfg();
+      clearMsg();
+      try {
+        const list = await apiCall('pending');
+        if (!list.length) {
+          el('extraOutput').innerHTML = '<p class="sub">Semua item sudah terisi quantity.</p>';
+          return;
+        }
+        const rows = list.map((x) =>
+          `<tr><td>${x.c}</td><td>${x.d}</td><td>${x.u}</td></tr>`
+        ).join('');
+        el('extraOutput').innerHTML = `
+          <div class="sub">Total pending: ${list.length} item</div>
+          <table><thead><tr><th>Itemcode</th><th>Description</th><th>UoM</th></tr></thead><tbody>${rows}</tbody></table>
+        `;
+      } catch (err) {
+        showMsg('err', err.message);
+      }
+    });
+
+    el('btnLabels').addEventListener('click', async () => {
+      saveCfg();
+      clearMsg();
+      try {
+        const data = await apiCall('labels', {
+          from: el('fromRow').value,
+          to: el('toRow').value
+        });
+        const rows = (data.items || []).map((x) =>
+          `<tr><td>${x.c}</td><td>${x.d}</td><td>${x.j}</td></tr>`
+        ).join('');
+        el('extraOutput').innerHTML = `
+          <div class="sub">Total data sheet: ${data.total} | Ditampilkan: ${(data.items || []).length} label</div>
+          <table><thead><tr><th>Itemcode</th><th>Description</th><th>Jenis</th></tr></thead><tbody>${rows}</tbody></table>
+        `;
+      } catch (err) {
+        showMsg('err', err.message);
+      }
+    });
+
+    loadCfg();
+  </script>
+</body>
+</html>
